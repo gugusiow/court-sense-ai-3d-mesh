@@ -8,3 +8,8 @@ dist/
 data/*
 !data/.gitkeep
 system_architecture.drawio
+model/*.ckpt
+model/*.pth
+model/*.onnx
+.audit/
+backend/data/

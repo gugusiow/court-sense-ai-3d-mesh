@@ -41,9 +41,12 @@ def init() -> None:
                 session_id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
                 retention TEXT NOT NULL,
+                compute_boundary TEXT DEFAULT 'local',
+                camera_count INTEGER DEFAULT 1,
                 status TEXT NOT NULL,
                 video_name TEXT,
                 video_path TEXT,
+                mesh_path TEXT,
                 error TEXT,
                 result_json TEXT,
                 checksum TEXT,
@@ -56,6 +59,17 @@ def init() -> None:
             WHERE status IN ('received', 'analyzing');
             """
         )
+        existing_cols = {
+            row["name"] for row in db.execute("PRAGMA table_info(sessions)").fetchall()
+        }
+        migrations = {
+            "mesh_path": "ALTER TABLE sessions ADD COLUMN mesh_path TEXT",
+            "compute_boundary": "ALTER TABLE sessions ADD COLUMN compute_boundary TEXT DEFAULT 'local'",
+            "camera_count": "ALTER TABLE sessions ADD COLUMN camera_count INTEGER DEFAULT 1",
+        }
+        for col, ddl in migrations.items():
+            if col not in existing_cols:
+                db.execute(ddl)
 
 
 def hash_password(password: str) -> str:

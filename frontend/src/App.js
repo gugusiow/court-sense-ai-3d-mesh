@@ -1,8 +1,7 @@
-import { Component, useEffect, useMemo, useRef, useState, Suspense } from "react";
-import { Canvas, useLoader } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { Box3, Vector3 } from "three";
-import { GLTFLoader, OBJLoader, PLYLoader } from "three-stdlib";
+import { useCallback, useEffect, useRef, useState } from "react";
+import MeshReplayViewer from "./components/MeshReplayViewer";
+import MetricsDashboard from "./components/MetricsDashboard";
+import CoachingPanel from "./components/CoachingPanel";
 import "./App.css";
 
 // The dev server on this computer forwards /api to the backend.
@@ -13,16 +12,6 @@ const GUIDE_VIDEO = "/recording-guide.mp4";
 // Drop the one mesh at frontend/public/demo/mesh.ply (.obj or .glb also work if you change this name)
 const DEMO_MESH = "/demo/mesh.ply";
 
-const FEATURE_LABELS = {
-  mean_elbow_angle: "Mean elbow angle",
-  wrist_height_range: "Wrist height range",
-};
-
-// World height of a fitted mesh. The canvas is the same 9:16 frame as the video,
-// and the camera is placed so this height fills that frame the way a full body fills the clip.
-const MESH_FRAME_HEIGHT = 1.7;
-const MESH_CAMERA = { position: [0, 0, 3.2], fov: 40 };
-
 const STATUS_ORDER = ["received", "analyzing", "ready"];
 const STATUS_LABELS = {
   received: "Video received",
@@ -30,13 +19,36 @@ const STATUS_LABELS = {
   ready: "Comparison ready",
 };
 
-function formatFeature(feature) {
-  if (!feature.valid || feature.value == null) return "Unavailable";
-  const rounded = Number(feature.value).toFixed(feature.units === "degrees" ? 1 : 2);
-  if (feature.units === "degrees") return `${rounded}°`;
-  if (feature.units === "metres") return `${rounded} m`;
-  return `${rounded} ${feature.units}`;
-}
+const RETENTION_OPTIONS = [
+  {
+    value: "none",
+    label: "None (ephemeral)",
+    description: "In-memory analysis only. Video and session data are not saved after processing.",
+  },
+  {
+    value: "history",
+    label: "History only",
+    description: "Save results and video to your private History for replay.",
+  },
+  {
+    value: "training",
+    label: "History + Training",
+    description: "Save to History and allow anonymized 3D pose features to improve coaching models.",
+  },
+];
+
+const COMPUTE_OPTIONS = [
+  {
+    value: "local",
+    label: "Local compute",
+    description: "Run reconstruction and analysis locally on this host.",
+  },
+  {
+    value: "remote_gpu",
+    label: "Remote GPU",
+    description: "Send anonymized frames to a remote GPU worker for faster 3D mesh recovery.",
+  },
+];
 
 async function readError(response) {
   try {
@@ -81,102 +93,6 @@ function Brand() {
       <BasketballLogo />
       <strong>CourtSense</strong>
     </span>
-  );
-}
-
-class MeshBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { failed: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    if (this.state.failed) {
-      return <p>Put your mesh at frontend/public/demo/mesh.ply, or change DEMO_MESH in frontend/src/App.js.</p>;
-    }
-    return this.props.children;
-  }
-}
-
-function PlyBody({ url }) {
-  const source = useLoader(PLYLoader, url);
-  const fitted = useMemo(() => {
-    const geometry = source.clone();
-    geometry.computeVertexNormals();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox;
-    const height = Math.max(box.max.y - box.min.y, 0.001);
-    geometry.translate(
-      -((box.min.x + box.max.x) / 2),
-      -((box.min.y + box.max.y) / 2),
-      -((box.min.z + box.max.z) / 2),
-    );
-    return { geometry, scale: MESH_FRAME_HEIGHT / height };
-  }, [source]);
-  return (
-    <mesh geometry={fitted.geometry} scale={fitted.scale}>
-      <meshStandardMaterial color="#f4f1de" roughness={0.55} metalness={0.05} />
-    </mesh>
-  );
-}
-
-function fittedObject(source) {
-  const clone = source.clone(true);
-  clone.position.set(0, 0, 0);
-  clone.rotation.set(0, 0, 0);
-  clone.scale.set(1, 1, 1);
-  clone.updateMatrixWorld(true);
-  const box = new Box3().setFromObject(clone);
-  const size = box.getSize(new Vector3());
-  const center = box.getCenter(new Vector3());
-  clone.position.sub(center);
-  const height = Math.max(size.y, 0.001);
-  clone.scale.setScalar(MESH_FRAME_HEIGHT / height);
-  return clone;
-}
-
-function ObjBody({ url }) {
-  const source = useLoader(OBJLoader, url);
-  const fitted = useMemo(() => fittedObject(source), [source]);
-  return <primitive object={fitted} />;
-}
-
-function GltfBody({ url }) {
-  const loaded = useLoader(GLTFLoader, url);
-  const fitted = useMemo(() => fittedObject(loaded.scene), [loaded]);
-  return <primitive object={fitted} />;
-}
-
-function DemoMesh() {
-  const ext = DEMO_MESH.split(".").pop().toLowerCase();
-  if (ext === "obj") return <ObjBody url={DEMO_MESH} />;
-  if (ext === "glb" || ext === "gltf") return <GltfBody url={DEMO_MESH} />;
-  return <PlyBody url={DEMO_MESH} />;
-}
-
-function MeshPane() {
-  return (
-    <div className="mesh-pane">
-      <h2>Mesh</h2>
-      <div className="media-frame">
-        <MeshBoundary>
-          <Canvas camera={MESH_CAMERA}>
-            <color attach="background" args={["#111111"]} />
-            <ambientLight intensity={0.7} />
-            <directionalLight position={[2, 3, 4]} intensity={1.2} />
-            <Suspense fallback={null}>
-              <DemoMesh />
-            </Suspense>
-            <OrbitControls enablePan={false} enableZoom={false} />
-          </Canvas>
-        </MeshBoundary>
-      </div>
-      <p className="mesh-note">Same frame as the video. Drag to turn it.</p>
-    </div>
   );
 }
 
@@ -265,11 +181,11 @@ function AuthScreen({ onAuth }) {
 }
 
 const GUIDE_STEPS = [
-  "Place the camera to your side, about chest height.",
+  "Place the camera to your side, about chest height (or add 2+ angles for multi-view 3D).",
   "Keep your whole body in frame, from feet to hands.",
   "Start still. Record one jump shot.",
   "After the ball leaves your hand, keep your shooting arm up.",
-  "Use enough light that your arms are visible against the background.",
+  "Use enough light that your arms and the basketball are visible against the background.",
 ];
 
 function GuideTab() {
@@ -295,10 +211,10 @@ function GuideTab() {
   );
 }
 
-function videoFile(blob, mimeType) {
+function videoFile(blob, mimeType, index = 1) {
   const type = mimeType || blob.type || "video/webm";
   const extension = type.includes("mp4") ? "mp4" : "webm";
-  return new File([blob], `jump-shot.${extension}`, { type });
+  return new File([blob], `jump-shot-cam${index}.${extension}`, { type });
 }
 
 function waitFor(target, eventName) {
@@ -318,7 +234,7 @@ function waitFor(target, eventName) {
   });
 }
 
-async function trimFile(file, start, end) {
+async function trimFile(file, start, end, index = 1) {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.muted = true;
@@ -357,7 +273,7 @@ async function trimFile(file, start, end) {
     recorder.stop();
     await stopped;
     stream.getTracks().forEach((track) => track.stop());
-    return videoFile(new Blob(chunks, { type: recorder.mimeType || "video/webm" }), recorder.mimeType);
+    return videoFile(new Blob(chunks, { type: recorder.mimeType || "video/webm" }), recorder.mimeType, index);
   } finally {
     video.remove();
     URL.revokeObjectURL(url);
@@ -367,9 +283,16 @@ async function trimFile(file, start, end) {
 function UploadTab({ token, onStarted }) {
   const previewRef = useRef(null);
   const fileRef = useRef(null);
+  const calRef = useRef(null);
   const recorderRef = useRef(null);
-  const [clip, setClip] = useState(null);
+
+  const [clips, setClips] = useState([]);
+  const [activeClipIndex, setActiveClipIndex] = useState(0);
   const [clipUrl, setClipUrl] = useState(null);
+  const [calibrationFile, setCalibrationFile] = useState(null);
+  const [retention, setRetention] = useState("history");
+  const [computeBoundary, setComputeBoundary] = useState("local");
+
   const [recording, setRecording] = useState(false);
   const [duration, setDuration] = useState(0);
   const [startAt, setStartAt] = useState(0);
@@ -378,15 +301,23 @@ function UploadTab({ token, onStarted }) {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const activeClip = clips[activeClipIndex] || null;
+
   useEffect(() => {
-    if (!clip) {
+    if (!activeClip) {
       setClipUrl(null);
+      setDuration(0);
+      setStartAt(0);
+      setEndAt(0);
       return undefined;
     }
-    const url = URL.createObjectURL(clip);
+    const url = URL.createObjectURL(activeClip);
     setClipUrl(url);
+    setDuration(0);
+    setStartAt(0);
+    setEndAt(0);
     return () => URL.revokeObjectURL(url);
-  }, [clip]);
+  }, [activeClip]);
 
   useEffect(() => () => {
     const recorder = recorderRef.current;
@@ -399,7 +330,7 @@ function UploadTab({ token, onStarted }) {
     if (fileRef.current) fileRef.current.value = "";
   }
 
-  function deleteClip() {
+  function removeClipAt(index) {
     const recorder = recorderRef.current;
     if (recorder?.state === "recording") {
       recorder.onstop = null;
@@ -408,17 +339,16 @@ function UploadTab({ token, onStarted }) {
     previewRef.current?.srcObject?.getTracks().forEach((track) => track.stop());
     if (previewRef.current) previewRef.current.srcObject = null;
     setRecording(false);
-    setClip(null);
-    setDuration(0);
-    setStartAt(0);
-    setEndAt(0);
+    setClips((current) => {
+      const next = current.filter((_, idx) => idx !== index);
+      setActiveClipIndex((prevIdx) => Math.min(prevIdx, Math.max(next.length - 1, 0)));
+      return next;
+    });
     clearFileInput();
   }
 
   async function startRecording() {
     setError(null);
-    setClip(null);
-    setDuration(0);
     clearFileInput();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
@@ -436,10 +366,19 @@ function UploadTab({ token, onStarted }) {
         stream.getTracks().forEach((track) => track.stop());
         if (previewRef.current) previewRef.current.srcObject = null;
         const seconds = Math.max((performance.now() - startedAt) / 1000, 0.1);
+        setClips((current) => {
+          const nextFile = videoFile(
+            new Blob(chunks, { type: recorder.mimeType || "video/webm" }),
+            recorder.mimeType,
+            current.length + 1
+          );
+          const next = [...current, nextFile];
+          setActiveClipIndex(next.length - 1);
+          return next;
+        });
         setDuration(seconds);
         setStartAt(0);
         setEndAt(seconds);
-        setClip(videoFile(new Blob(chunks, { type: recorder.mimeType || "video/webm" }), recorder.mimeType));
         setRecording(false);
       };
       recorder.start();
@@ -455,14 +394,26 @@ function UploadTab({ token, onStarted }) {
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
 
-  function chooseFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  function addFiles(event) {
+    const selected = Array.from(event.target.files || []);
+    if (selected.length === 0) return;
     setError(null);
-    setDuration(0);
-    setStartAt(0);
-    setEndAt(0);
-    setClip(file);
+    setClips((current) => {
+      const next = [...current, ...selected];
+      if (current.length === 0) setActiveClipIndex(0);
+      return next;
+    });
+    clearFileInput();
+  }
+
+  function chooseCalibration(event) {
+    const file = event.target.files?.[0] || null;
+    setCalibrationFile(file);
+  }
+
+  function clearCalibration() {
+    setCalibrationFile(null);
+    if (calRef.current) calRef.current.value = "";
   }
 
   function noteLength(event) {
@@ -480,19 +431,21 @@ function UploadTab({ token, onStarted }) {
   }
 
   async function applyTrim() {
-    if (!clip || endAt - startAt < 0.2) {
+    if (!activeClip || endAt - startAt < 0.2) {
       setError("Choose a longer part of the video.");
       return;
     }
     setTrimming(true);
     setError(null);
     try {
-      const trimmed = await trimFile(clip, startAt, endAt);
+      const trimmed = await trimFile(activeClip, startAt, endAt, activeClipIndex + 1);
       const length = endAt - startAt;
       setDuration(length);
       setStartAt(0);
       setEndAt(length);
-      setClip(trimmed);
+      setClips((current) =>
+        current.map((item, idx) => (idx === activeClipIndex ? trimmed : item))
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -502,14 +455,26 @@ function UploadTab({ token, onStarted }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!clip) {
-      setError("Record a shot or choose a video.");
+    if (clips.length === 0) {
+      setError("Record a shot or choose at least one video clip.");
       return;
     }
     setSubmitting(true);
     setError(null);
     const body = new FormData();
-    body.append("video", clip);
+    if (clips.length === 1) {
+      body.append("video", clips[0]);
+    } else {
+      clips.forEach((file) => {
+        body.append("videos", file);
+      });
+    }
+    if (calibrationFile) {
+      body.append("calibration", calibrationFile);
+    }
+    body.append("retention", retention);
+    body.append("compute_boundary", computeBoundary);
+
     try {
       const session = await api("/api/sessions", token, { method: "POST", body });
       onStarted(session);
@@ -523,7 +488,16 @@ function UploadTab({ token, onStarted }) {
   return (
     <div className="page">
       <section className="panel">
-        <h1 className="accent">Upload a jump shot</h1>
+        <div className="upload-header-row">
+          <h1 className="accent">Upload a jump shot</h1>
+          {clips.length > 0 ? (
+            <span className={`status-badge ${clips.length >= 2 ? "badge-privacy" : "badge-neutral"}`}>
+              {clips.length >= 2
+                ? `Multi-view 3D (${clips.length} angles)`
+                : "Single-view 3D (1 angle)"}
+            </span>
+          ) : null}
+        </div>
         <ul className="reminders">
           <li>
             <span className="mark" aria-hidden="true">
@@ -532,7 +506,7 @@ function UploadTab({ token, onStarted }) {
                 <path d="M10.5 18.5h3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
             </span>
-            <span>Hold the phone upright.</span>
+            <span>Hold phones upright. Add 2+ camera angles for multi-view 3D triangulation.</span>
           </li>
           <li>
             <span className="mark" aria-hidden="true">
@@ -542,7 +516,7 @@ function UploadTab({ token, onStarted }) {
                 <path d="M12 10.2v4.2M9.2 12.6l2.8 1.2 2.8-1M9.6 18.2l2.4-3.6 2.4 3.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-            <span>Side view, chest height, whole body in frame.</span>
+            <span>Side view, chest height, whole body and ball arc in frame.</span>
           </li>
           <li>
             <span className="mark" aria-hidden="true">
@@ -551,11 +525,11 @@ function UploadTab({ token, onStarted }) {
                 <path d="M12 7.2v6.2M8.8 18.6l3.2-5 3.2 5M12 10.2l5.2-3.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-            <span>One jump shot, then keep the arm up.</span>
+            <span>One jump shot, then hold the follow-through.</span>
           </li>
         </ul>
-        <p className="hint">Open Video guide for the full steps and the example.</p>
       </section>
+
       <section className="panel">
         <video
           ref={previewRef}
@@ -568,15 +542,19 @@ function UploadTab({ token, onStarted }) {
           onLoadedMetadata={noteLength}
           onDurationChange={noteLength}
         />
+
         <div className="record-row">
           {recording ? (
             <button type="button" className="stop" onClick={stopRecording}>Stop</button>
           ) : (
-            <button type="button" className="record" onClick={startRecording} disabled={trimming}>Record</button>
+            <button type="button" className="record" onClick={startRecording} disabled={trimming}>
+              {clips.length === 0 ? "Record" : "Record another angle"}
+            </button>
           )}
-          {clip && !recording ? <span className="hint">{clip.name}</span> : null}
+          {activeClip && !recording ? <span className="hint">{activeClip.name}</span> : null}
         </div>
-        {clip && !recording && duration > 0 ? (
+
+        {activeClip && !recording && duration > 0 ? (
           <div className="trim">
             <p className="hint">Start {startAt.toFixed(1)}s · End {endAt.toFixed(1)}s</p>
             <div className="trim-bar">
@@ -609,31 +587,135 @@ function UploadTab({ token, onStarted }) {
             </div>
             <div className="record-row">
               <button type="button" onClick={applyTrim} disabled={trimming}>
-                {trimming ? "Trimming…" : "Trim"}
+                {trimming ? "Trimming…" : "Trim clip"}
               </button>
-              <button type="button" className="danger" onClick={deleteClip}>Delete</button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => removeClipAt(activeClipIndex)}
+              >
+                Remove clip
+              </button>
             </div>
           </div>
         ) : null}
-        {clip && !recording && duration === 0 ? (
-          <div className="record-row">
-            <button type="button" className="danger" onClick={deleteClip}>Delete</button>
+
+        {clips.length > 0 ? (
+          <div className="clip-queue">
+            <p className="field-label">Camera clips ({clips.length})</p>
+            <ul className="clip-list">
+              {clips.map((file, idx) => (
+                <li
+                  key={`${file.name}-${idx}`}
+                  className={idx === activeClipIndex ? "clip-item active" : "clip-item"}
+                >
+                  <button
+                    type="button"
+                    className="secondary clip-select"
+                    onClick={() => setActiveClipIndex(idx)}
+                  >
+                    <strong>Camera {idx + 1}</strong>
+                    <span>{file.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="danger clip-remove"
+                    onClick={() => removeClipAt(idx)}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
+
         <form onSubmit={submit}>
           <label className="field">
-            Or choose a video
+            Add camera clip(s) (select 1 or 2+ angles)
             <input
               ref={fileRef}
-              name="video"
+              name="videos"
               type="file"
-              accept="video/mp4,video/quicktime,video/webm"
+              multiple
+              accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.webm,.m4v"
               disabled={recording || trimming}
-              onChange={chooseFile}
+              onChange={addFiles}
             />
           </label>
+
+          <label className="field">
+            Optional calibration.json (multi-camera intrinsics/extrinsics)
+            <div className="inline-file-row">
+              <input
+                ref={calRef}
+                name="calibration"
+                type="file"
+                accept=".json,application/json"
+                disabled={recording || trimming}
+                onChange={chooseCalibration}
+              />
+              {calibrationFile ? (
+                <button type="button" className="secondary" onClick={clearCalibration}>
+                  Clear
+                </button>
+              ) : null}
+            </div>
+            {calibrationFile ? (
+              <span className="hint">Attached: {calibrationFile.name}</span>
+            ) : null}
+          </label>
+
+          <fieldset className="option-group">
+            <legend>Data retention & privacy</legend>
+            <div className="option-cards">
+              {RETENTION_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`option-card ${retention === opt.value ? "selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="retention"
+                    value={opt.value}
+                    checked={retention === opt.value}
+                    onChange={() => setRetention(opt.value)}
+                  />
+                  <div>
+                    <strong>{opt.label}</strong>
+                    <span className="hint">{opt.description}</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="option-group">
+            <legend>Compute boundary</legend>
+            <div className="option-cards">
+              {COMPUTE_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`option-card ${computeBoundary === opt.value ? "selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="compute_boundary"
+                    value={opt.value}
+                    checked={computeBoundary === opt.value}
+                    onChange={() => setComputeBoundary(opt.value)}
+                  />
+                  <div>
+                    <strong>{opt.label}</strong>
+                    <span className="hint">{opt.description}</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           {error ? <p className="alert" role="alert">{error}</p> : null}
-          <button type="submit" disabled={submitting || recording || trimming || !clip}>
+          <button type="submit" disabled={submitting || recording || trimming || clips.length === 0}>
             {submitting ? "Sending…" : "Start analysis"}
           </button>
         </form>
@@ -642,14 +724,19 @@ function UploadTab({ token, onStarted }) {
   );
 }
 
-function useVideoSrc(token, path) {
+function useVideoSrc(token, path, enabled = true) {
   const [src, setSrc] = useState(null);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState(!enabled);
 
   useEffect(() => {
-    if (!token || !path) return undefined;
+    if (!enabled || !token || !path) {
+      setSrc(null);
+      setMissing(true);
+      return undefined;
+    }
     let cancelled = false;
     let objectUrl;
+    setMissing(false);
     fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error(await readError(response));
@@ -662,27 +749,48 @@ function useVideoSrc(token, path) {
         setMissing(false);
       })
       .catch(() => {
-        if (!cancelled) setMissing(true);
+        if (!cancelled) {
+          setSrc(null);
+          setMissing(true);
+        }
       });
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [token, path]);
+  }, [token, path, enabled]);
 
   return { src, missing };
 }
 
-function ShotFilm({ token, path }) {
-  const { src, missing } = useVideoSrc(token, path);
+function ShotFilm({ token, path, seekRequest, hideWhenMissing = false }) {
+  const { src, missing } = useVideoSrc(token, path, true);
+  const videoRef = useRef(null);
+  const lastAppliedSeqRef = useRef(null);
+
+  useEffect(() => {
+    if (!src || !videoRef.current || !seekRequest) return;
+    const { time, seq } = seekRequest;
+    if (typeof time !== "number" || !Number.isFinite(time)) return;
+    if (lastAppliedSeqRef.current === seq) return;
+    lastAppliedSeqRef.current = seq;
+    try {
+      videoRef.current.currentTime = Math.max(0, time);
+    } catch {
+      // Ignore seek errors before metadata loads.
+    }
+  }, [src, seekRequest]);
+
+  if (hideWhenMissing && missing) return null;
+
   return (
     <div className="shot-video">
       <h2>Your video</h2>
       {src ? (
-        <video className="media-frame" src={src} controls playsInline />
+        <video ref={videoRef} className="media-frame" src={src} controls playsInline />
       ) : (
         <div className="media-frame">
-          <p>{missing ? "This video is missing." : "Loading video…"}</p>
+          <p>{missing ? "Video is not saved for this session." : "Loading video…"}</p>
         </div>
       )}
     </div>
@@ -691,51 +799,87 @@ function ShotFilm({ token, path }) {
 
 function Comparison({ session, token }) {
   const result = session.result;
+  const [replayTime, setReplayTime] = useState(0);
+  const [seekRequest, setSeekRequest] = useState(null);
+  const seekSeqRef = useRef(0);
+  const [meshPayload, setMeshPayload] = useState(null);
+  const [meshError, setMeshError] = useState(null);
+
+  const hasMesh = Boolean(result?.has_mesh);
+  const videoRetained =
+    session.retention !== "none" && session.retention !== "no_retention";
+
+  useEffect(() => {
+    if (!token || !session?.session_id || !hasMesh) {
+      setMeshPayload(null);
+      setMeshError(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api(`/api/sessions/${session.session_id}/mesh`, token)
+      .then((payload) => {
+        if (!cancelled) {
+          setMeshPayload(payload);
+          setMeshError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setMeshPayload(null);
+          setMeshError(err.message);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, session?.session_id, hasMesh]);
+
+  const handleSeek = useCallback((timestampS) => {
+    if (typeof timestampS !== "number" || !Number.isFinite(timestampS)) return;
+    seekSeqRef.current += 1;
+    setReplayTime(timestampS);
+    setSeekRequest({ time: timestampS, seq: seekSeqRef.current });
+  }, []);
 
   if (!result) return null;
 
   return (
     <div className="viewer">
       <section className="stage compare-stage">
-        <ShotFilm token={token} path={`/api/sessions/${session.session_id}/video`} />
-        <MeshPane />
+        {videoRetained ? (
+          <ShotFilm
+            token={token}
+            path={`/api/sessions/${session.session_id}/video`}
+            seekRequest={seekRequest}
+            hideWhenMissing
+          />
+        ) : null}
+        <MeshReplayViewer
+          meshPayload={meshPayload}
+          currentTime={replayTime}
+          onTimeChange={setReplayTime}
+          fallbackMeshUrl={DEMO_MESH}
+        />
       </section>
       <section className="report">
-        <p className="eyebrow">Coaching analysis</p>
+        <p className="eyebrow">3D Biomechanics & Coaching</p>
         <h1>Shot comparison</h1>
-        <p className="hint">{session.video_name}</p>
-        <article className="panel">
-          <h2>Coaching tips</h2>
-          <p>This section lists one tip for each difference. The tips cover:</p>
-          {result.tips.every((tip) => tip.source === "placeholder") ? (
-            <ul>
-              <li>Elbow bend — how straight the shooting arm should be.</li>
-              <li>Release height — where the wrist should be when the ball leaves the hand.</li>
-              <li>Follow-through — holding the arm up after the shot.</li>
-            </ul>
-          ) : (
-            <ul>
-              {result.tips.map((tip) => (
-                <li key={tip.text}>{tip.text}</li>
-              ))}
-            </ul>
-          )}
-        </article>
-        <article className="panel">
-          <h2>Shot measurements</h2>
-          <p className="hint">Each measurement will show three figures: yours, the professional's, and the difference. The number on each row is an example of yours.</p>
-          {result.features.map((feature) => (
-            <p key={feature.name}>
-              <strong>{FEATURE_LABELS[feature.name] || feature.name}:</strong> {formatFeature(feature)}
-              {feature.name === "mean_elbow_angle" ? (
-                <span className="hint">Bend of the shooting arm during the shot.</span>
-              ) : null}
-              {feature.name === "wrist_height_range" ? (
-                <span className="hint">How far the wrist moves from the start of the shot to the release.</span>
-              ) : null}
-            </p>
-          ))}
-        </article>
+        <p className="hint">
+          {session.video_name}
+          {!videoRetained ? " · Video not retained (ephemeral mode)" : ""}
+        </p>
+        {meshError ? (
+          <p className="alert" role="alert">
+            3D mesh replay unavailable ({meshError}). Showing fallback view.
+          </p>
+        ) : null}
+        <MetricsDashboard result={result} onSeek={handleSeek} />
+        <CoachingPanel
+          tips={result.tips}
+          limitations={result.limitations}
+          comparison={result.comparison}
+          onSeek={handleSeek}
+        />
       </section>
     </div>
   );
@@ -750,15 +894,15 @@ function AnalysisTab({ token, session }) {
             <h2>How to record</h2>
             <video className="media-frame" src={GUIDE_VIDEO} controls playsInline />
           </div>
-          <MeshPane />
+          <MeshReplayViewer meshPayload={null} fallbackMeshUrl={DEMO_MESH} />
         </section>
         <section className="report">
           <h1>How the app works</h1>
           <ol className="steps">
             <li><span className="num" aria-hidden="true">1</span><span>Video guide plays the recording clip.</span></li>
-            <li><span className="num" aria-hidden="true">2</span><span>Upload records a shot or chooses a file.</span></li>
-            <li><span className="num" aria-hidden="true">3</span><span>Analysis plays that video beside the mesh.</span></li>
-            <li><span className="num" aria-hidden="true">4</span><span>History keeps the run.</span></li>
+            <li><span className="num" aria-hidden="true">2</span><span>Upload records a shot or picks 1 or 2+ camera angles.</span></li>
+            <li><span className="num" aria-hidden="true">3</span><span>Analysis displays interactive 3D mesh, skeleton, and ball flight.</span></li>
+            <li><span className="num" aria-hidden="true">4</span><span>History keeps retained sessions.</span></li>
             <li><span className="num" aria-hidden="true">5</span><span>Profile holds the account and log out.</span></li>
           </ol>
         </section>
@@ -769,11 +913,19 @@ function AnalysisTab({ token, session }) {
     return <div className="page"><h1>Analysis</h1><p className="alert" role="alert">{session.error}</p></div>;
   }
   if (session.status !== "ready") {
+    const videoRetained =
+      session.retention !== "none" && session.retention !== "no_retention";
     return (
       <div className="viewer">
         <section className="stage compare-stage">
-          <ShotFilm token={token} path={`/api/sessions/${session.session_id}/video`} />
-          <MeshPane />
+          {videoRetained ? (
+            <ShotFilm
+              token={token}
+              path={`/api/sessions/${session.session_id}/video`}
+              hideWhenMissing
+            />
+          ) : null}
+          <MeshReplayViewer meshPayload={null} fallbackMeshUrl={DEMO_MESH} />
         </section>
         <section className="report">
           <h1>Analysis</h1>

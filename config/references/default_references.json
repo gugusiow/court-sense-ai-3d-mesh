@@ -1,0 +1,330 @@
+{
+  "library_version": "references-v1",
+  "default_profile_id": "coach_validated_standard",
+  "profiles": {
+    "pro_jumpshot_guard": {
+      "profile_id": "pro_jumpshot_guard",
+      "display_name": "Pro Jump Shot — Guard (<190 cm)",
+      "description": "Biomechanics benchmark calibrated for guards under 190 cm emphasizing quick compact release.",
+      "height_cm_range": [0.0, 190.0],
+      "criteria": {
+        "set_point_elbow_angle": {
+          "display_name": "Set-Point Elbow Angle",
+          "target": 92.0,
+          "acceptable_min": 80.0,
+          "acceptable_max": 105.0,
+          "units": "degrees",
+          "weight": 1.4,
+          "phase": "lift",
+          "rationale": "Near-90-degree shooting pocket flexion stores elastic energy without delaying release."
+        },
+        "release_elbow_angle": {
+          "display_name": "Release Elbow Extension",
+          "target": 168.0,
+          "acceptable_min": 156.0,
+          "acceptable_max": 178.0,
+          "units": "degrees",
+          "weight": 1.5,
+          "phase": "release",
+          "rationale": "Full controlled elbow extension at release stabilizes backspin and arc repeatability."
+        },
+        "knee_flexion_load_angle": {
+          "display_name": "Load Knee Flexion Angle",
+          "target": 122.0,
+          "acceptable_min": 108.0,
+          "acceptable_max": 138.0,
+          "units": "degrees",
+          "weight": 1.3,
+          "phase": "load",
+          "rationale": "Interior hip-knee-ankle angle near 122 deg generates upward leg drive without over-dipping."
+        },
+        "forearm_vertical_alignment_deg": {
+          "display_name": "Forearm Vertical Alignment",
+          "target": 8.0,
+          "acceptable_min": 0.0,
+          "acceptable_max": 16.0,
+          "units": "degrees",
+          "weight": 1.2,
+          "phase": "lift",
+          "rationale": "Vertical forearm alignment keeps force directed along the shot line toward the rim."
+        },
+        "trunk_lean_release_deg": {
+          "display_name": "Trunk Lean at Release",
+          "target": 8.0,
+          "acceptable_min": 2.0,
+          "acceptable_max": 16.0,
+          "units": "degrees",
+          "weight": 1.0,
+          "phase": "release",
+          "rationale": "Balanced upright torso with slight athletic lean avoids drifting laterally or fading prematurely."
+        },
+        "follow_through_hold_s": {
+          "display_name": "Follow-Through Hold",
+          "target": 0.38,
+          "acceptable_min": 0.22,
+          "acceptable_max": 0.65,
+          "units": "seconds",
+          "weight": 0.9,
+          "phase": "follow_through",
+          "rationale": "Holding wrist snap after release prevents short-arming the finish."
+        },
+        "lift_to_release_duration_s": {
+          "display_name": "Lift-to-Release Tempo",
+          "target": 0.28,
+          "acceptable_min": 0.18,
+          "acceptable_max": 0.42,
+          "units": "seconds",
+          "weight": 1.1,
+          "phase": "lift",
+          "rationale": "Compact one-motion tempo from set point to release beats closeouts."
+        },
+        "release_wrist_height": {
+          "display_name": "Release Wrist Height",
+          "target": 2.15,
+          "acceptable_min": 1.95,
+          "acceptable_max": 2.40,
+          "units": "metres",
+          "weight": 1.0,
+          "phase": "release",
+          "rationale": "High release point above the brow improves shot clearance over defenders."
+        },
+        "ball_release_angle": {
+          "display_name": "Ball Release Angle",
+          "target": 49.0,
+          "acceptable_min": 44.0,
+          "acceptable_max": 55.0,
+          "units": "degrees",
+          "weight": 1.3,
+          "phase": "release",
+          "rationale": "Entry angle near 45-52 deg maximizes effective rim capture window."
+        },
+        "ball_release_speed": {
+          "display_name": "Ball Release Speed",
+          "target": 7.2,
+          "acceptable_min": 6.4,
+          "acceptable_max": 8.2,
+          "units": "m/s",
+          "weight": 0.8,
+          "phase": "release",
+          "rationale": "Consistent launch velocity matched to shot distance prevents long/short misses."
+        }
+      }
+    },
+    "pro_jumpshot_wing": {
+      "profile_id": "pro_jumpshot_wing",
+      "display_name": "Pro Jump Shot — Wing / Forward (>=190 cm)",
+      "description": "Biomechanics benchmark calibrated for taller wings and forwards (>=190 cm) with elevated release.",
+      "height_cm_range": [190.0, 250.0],
+      "criteria": {
+        "set_point_elbow_angle": {
+          "display_name": "Set-Point Elbow Angle",
+          "target": 94.0,
+          "acceptable_min": 82.0,
+          "acceptable_max": 108.0,
+          "units": "degrees",
+          "weight": 1.4,
+          "phase": "lift",
+          "rationale": "Clean L-shape pocket around 94 deg balances elevation and leverage for longer arms."
+        },
+        "release_elbow_angle": {
+          "display_name": "Release Elbow Extension",
+          "target": 170.0,
+          "acceptable_min": 158.0,
+          "acceptable_max": 179.0,
+          "units": "degrees",
+          "weight": 1.5,
+          "phase": "release",
+          "rationale": "High extension at release leverages standing reach for clean arc."
+        },
+        "knee_flexion_load_angle": {
+          "display_name": "Load Knee Flexion Angle",
+          "target": 125.0,
+          "acceptable_min": 110.0,
+          "acceptable_max": 142.0,
+          "units": "degrees",
+          "weight": 1.3,
+          "phase": "load",
+          "rationale": "Controlled knee load near 125 deg powers vertical lift without stalling rhythm."
+        },
+        "forearm_vertical_alignment_deg": {
+          "display_name": "Forearm Vertical Alignment",
+          "target": 7.0,
+          "acceptable_min": 0.0,
+          "acceptable_max": 15.0,
+          "units": "degrees",
+          "weight": 1.2,
+          "phase": "lift",
+          "rationale": "Stacking wrist over elbow minimizes lateral push errors."
+        },
+        "trunk_lean_release_deg": {
+          "display_name": "Trunk Lean at Release",
+          "target": 7.0,
+          "acceptable_min": 2.0,
+          "acceptable_max": 15.0,
+          "units": "degrees",
+          "weight": 1.0,
+          "phase": "release",
+          "rationale": "Quiet vertical torso at release preserves balance in contested jumpers."
+        },
+        "follow_through_hold_s": {
+          "display_name": "Follow-Through Hold",
+          "target": 0.40,
+          "acceptable_min": 0.24,
+          "acceptable_max": 0.70,
+          "units": "seconds",
+          "weight": 0.9,
+          "phase": "follow_through",
+          "rationale": "Sustained follow-through completes wrist flexion through ball exit."
+        },
+        "lift_to_release_duration_s": {
+          "display_name": "Lift-to-Release Tempo",
+          "target": 0.32,
+          "acceptable_min": 0.20,
+          "acceptable_max": 0.46,
+          "units": "seconds",
+          "weight": 1.1,
+          "phase": "lift",
+          "rationale": "Smooth continuous acceleration from pocket to elevated release."
+        },
+        "release_wrist_height": {
+          "display_name": "Release Wrist Height",
+          "target": 2.38,
+          "acceptable_min": 2.18,
+          "acceptable_max": 2.65,
+          "units": "metres",
+          "weight": 1.0,
+          "phase": "release",
+          "rationale": "Elevated release window matches wing/forward standing reach."
+        },
+        "ball_release_angle": {
+          "display_name": "Ball Release Angle",
+          "target": 48.0,
+          "acceptable_min": 43.0,
+          "acceptable_max": 54.0,
+          "units": "degrees",
+          "weight": 1.3,
+          "phase": "release",
+          "rationale": "Slightly lower launch angle from higher release point still yields steep rim entry."
+        },
+        "ball_release_speed": {
+          "display_name": "Ball Release Speed",
+          "target": 7.1,
+          "acceptable_min": 6.3,
+          "acceptable_max": 8.1,
+          "units": "m/s",
+          "weight": 0.8,
+          "phase": "release",
+          "rationale": "Controlled launch velocity complements higher release point."
+        }
+      }
+    },
+    "coach_validated_standard": {
+      "profile_id": "coach_validated_standard",
+      "display_name": "Coach-Validated Standard Jump Shot",
+      "description": "Height-agnostic coach-validated shooting mechanics baseline.",
+      "height_cm_range": [150.0, 230.0],
+      "criteria": {
+        "set_point_elbow_angle": {
+          "display_name": "Set-Point Elbow Angle",
+          "target": 93.0,
+          "acceptable_min": 80.0,
+          "acceptable_max": 106.0,
+          "units": "degrees",
+          "weight": 1.4,
+          "phase": "lift",
+          "rationale": "Compact ~90-degree set point prepares a repeatable upward push."
+        },
+        "release_elbow_angle": {
+          "display_name": "Release Elbow Extension",
+          "target": 168.0,
+          "acceptable_min": 156.0,
+          "acceptable_max": 178.0,
+          "units": "degrees",
+          "weight": 1.5,
+          "phase": "release",
+          "rationale": "Full elbow extension at release promotes consistent arc and touch."
+        },
+        "knee_flexion_load_angle": {
+          "display_name": "Load Knee Flexion Angle",
+          "target": 124.0,
+          "acceptable_min": 108.0,
+          "acceptable_max": 140.0,
+          "units": "degrees",
+          "weight": 1.3,
+          "phase": "load",
+          "rationale": "Balanced knee bend transfers lower-body power into the shot."
+        },
+        "forearm_vertical_alignment_deg": {
+          "display_name": "Forearm Vertical Alignment",
+          "target": 8.0,
+          "acceptable_min": 0.0,
+          "acceptable_max": 16.0,
+          "units": "degrees",
+          "weight": 1.2,
+          "phase": "lift",
+          "rationale": "Stacked wrist-over-elbow alignment keeps the shot straight."
+        },
+        "trunk_lean_release_deg": {
+          "display_name": "Trunk Lean at Release",
+          "target": 8.0,
+          "acceptable_min": 2.0,
+          "acceptable_max": 16.0,
+          "units": "degrees",
+          "weight": 1.0,
+          "phase": "release",
+          "rationale": "Upright torso stability supports repeatable release mechanics."
+        },
+        "follow_through_hold_s": {
+          "display_name": "Follow-Through Hold",
+          "target": 0.38,
+          "acceptable_min": 0.22,
+          "acceptable_max": 0.68,
+          "units": "seconds",
+          "weight": 0.9,
+          "phase": "follow_through",
+          "rationale": "Holding the gooseneck finish prevents pulling away early."
+        },
+        "lift_to_release_duration_s": {
+          "display_name": "Lift-to-Release Tempo",
+          "target": 0.30,
+          "acceptable_min": 0.18,
+          "acceptable_max": 0.45,
+          "units": "seconds",
+          "weight": 1.1,
+          "phase": "lift",
+          "rationale": "Smooth single-fluid lift preserves kinetic transfer from legs to wrist."
+        },
+        "release_wrist_height": {
+          "display_name": "Release Wrist Height",
+          "target": 2.25,
+          "acceptable_min": 1.98,
+          "acceptable_max": 2.55,
+          "units": "metres",
+          "weight": 1.0,
+          "phase": "release",
+          "rationale": "Release above head height improves arc clearance."
+        },
+        "ball_release_angle": {
+          "display_name": "Ball Release Angle",
+          "target": 48.5,
+          "acceptable_min": 43.0,
+          "acceptable_max": 55.0,
+          "units": "degrees",
+          "weight": 1.3,
+          "phase": "release",
+          "rationale": "45-52 degree launch trajectory balances rim entry angle and effort."
+        },
+        "ball_release_speed": {
+          "display_name": "Ball Release Speed",
+          "target": 7.15,
+          "acceptable_min": 6.3,
+          "acceptable_max": 8.2,
+          "units": "m/s",
+          "weight": 0.8,
+          "phase": "release",
+          "rationale": "Repeatable release speed matches shot distance."
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,9 @@ data/*
 !data/.gitkeep
 system_architecture.drawio
 model/*.ckpt
+model/**/*.ckpt
+model/*.pt
+model/**/*.pt
 model/*.pth
 model/*.onnx
 .audit/
